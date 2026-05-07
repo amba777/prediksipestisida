@@ -6,7 +6,7 @@ from sklearn.linear_model import LinearRegression
 from fpdf import FPDF
 import io
 
-# # ─────────────────────────────────────────────
+# ─────────────────────────────────────────────
 #  DATABASE FUNCTIONS
 # ─────────────────────────────────────────────
 DB_PATH = "penjualan.db"
@@ -19,16 +19,12 @@ def get_db_connection():
 
 def init_db():
     conn = get_db_connection()
-
-    # TABEL LOGIN
     conn.execute("""
     CREATE TABLE IF NOT EXISTS login (
         username VARCHAR(20) PRIMARY KEY,
         password VARCHAR(20) NOT NULL
     )
     """)
-
-    # TABEL DATA PENJUALAN
     conn.execute("""
     CREATE TABLE IF NOT EXISTS penjualan (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -40,8 +36,6 @@ def init_db():
         total_unit INTEGER NOT NULL
     )
     """)
-
-    # TABEL REGRESI / PROSES
     conn.execute("""
     CREATE TABLE IF NOT EXISTS regresi (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,13 +45,10 @@ def init_db():
         hasil_prediksi REAL
     )
     """)
-
-    # otomatis membuat akun admin jika belum ada
     conn.execute("""
     INSERT OR IGNORE INTO login (username,password)
     VALUES ('admin','123')
     """)
-
     conn.commit()
     conn.close()
 
@@ -88,12 +79,13 @@ def db_delete(row_id):
     conn.commit()
     conn.close()
 
-@st.cache_data
+
+# ttl=5 detik agar cache tidak stale setelah insert/update/delete
+@st.cache_data(ttl=5)
 def db_load_all():
     conn = get_db_connection()
     df = pd.read_sql_query("SELECT * FROM penjualan ORDER BY id ASC", conn)
     conn.close()
-
     if not df.empty:
         df = df.rename(columns={
             "produk": "Produk",
@@ -103,11 +95,9 @@ def db_load_all():
             "rating": "Rating(X3)",
             "total_unit": "Total Unit(Y)"
         })
-
     return df
 
 
-# FUNGSI CEK LOGIN (BARU)
 def cek_login(username, password):
     conn = get_db_connection()
     user = conn.execute(
@@ -118,100 +108,54 @@ def cek_login(username, password):
     return user
 
 
-# inisialisasi database
 init_db()
 
 # ─────────────────────────────────────────────
 #  PDF GENERATOR FUNCTION
 # ─────────────────────────────────────────────
 def generate_pdf_report(df):
-
-    # Rekap data berdasarkan kelompok
     rekap = df.groupby('Kelompok').agg({
         'Total Unit(Y)': 'sum',
         'Y_Prediksi': 'sum'
     }).reset_index()
-
     rekap['Y_Prediksi'] = rekap['Y_Prediksi'].round().astype(int)
 
-    # PDF
     pdf = FPDF()
     pdf.add_page()
-
-    # ================= HEADER =================
     pdf.set_font("Arial", "B", 24)
     pdf.cell(190, 12, "UD Wong Tani", ln=True, align="C")
-
     pdf.set_font("Arial", "", 11)
-    pdf.cell(
-        190,
-        7,
-        "Jl. Celawan, Desa Celawan, Kec. Pantai Cermin, Kabupaten Serdang Bedagai",
-        ln=True,
-        align="C"
-    )
-
-    pdf.cell(
-        190,
-        7,
-        "Toko Penjualan Pestisida dan Pertanian",
-        ln=True,
-        align="C"
-    )
-
-    # Garis
+    pdf.cell(190, 7, "Jl. Celawan, Desa Celawan, Kec. Pantai Cermin, Kabupaten Serdang Bedagai", ln=True, align="C")
+    pdf.cell(190, 7, "Toko Penjualan Pestisida dan Pertanian", ln=True, align="C")
     pdf.set_line_width(0.8)
     pdf.line(10, 38, 200, 38)
-
     pdf.ln(10)
-
-    # ================= JUDUL =================
     pdf.set_font("Arial", "B", 13)
-    pdf.cell(
-        190,
-        10,
-        "Data Hasil Rekapitulasi Prediksi Penjualan",
-        ln=True
-    )
-
-    # ================= HEADER TABEL =================
+    pdf.cell(190, 10, "Data Hasil Rekapitulasi Prediksi Penjualan", ln=True)
     pdf.set_fill_color(30, 86, 49)
     pdf.set_text_color(255, 255, 255)
-
     pdf.set_font("Arial", "B", 10)
-
     pdf.cell(20, 10, "No", 1, 0, "C", True)
     pdf.cell(70, 10, "Kelompok Pestisida", 1, 0, "C", True)
     pdf.cell(45, 10, "Y Aktual", 1, 0, "C", True)
     pdf.cell(45, 10, "Y Prediksi", 1, 1, "C", True)
-
-    # ================= ISI TABEL =================
     pdf.set_font("Arial", "", 10)
     pdf.set_text_color(0, 0, 0)
-
     for i, row in enumerate(rekap.iterrows(), start=1):
-
         r = row[1]
-
         pdf.cell(20, 10, str(i), 1, 0, "C")
         pdf.cell(70, 10, str(r['Kelompok']), 1, 0)
         pdf.cell(45, 10, str(int(r['Total Unit(Y)'])), 1, 0, "C")
         pdf.cell(45, 10, str(int(r['Y_Prediksi'])), 1, 1, "C")
-
-    # ================= TANDA TANGAN =================
     pdf.ln(20)
-
     pdf.set_font("Arial", "", 11)
-
     pdf.cell(140, 7, "", 0, 0)
     pdf.cell(50, 7, "Mengetahui", 0, 1, "C")
-
     pdf.ln(20)
-
     pdf.cell(140, 7, "", 0, 0)
     pdf.cell(50, 7, "(______________)", 0, 1, "C")
-
     return pdf.output(dest='S').encode('latin-1')
+
 
 # ─────────────────────────────────────────────
 #  UI CONFIGURATION & CSS
@@ -224,13 +168,21 @@ st.markdown("""
     html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
     .main { background-color: #f4f7f5; }
 
-    /* ── SEMBUNYIKAN TOOLBAR STREAMLIT CLOUD ── */
-    header[data-testid="stHeader"] { display: none !important; }
-    .stDeployButton { display: none !important; }
-    #MainMenu { display: none !important; }
-    footer { display: none !important; }
-    [data-testid="stToolbar"] { display: none !important; }
+    /* ══ SEMBUNYIKAN TOOLBAR SAJA (Share, bintang, ✏️, ⋮)
+         JANGAN sembunyikan seluruh header karena tombol ☰ ada di sana ══ */
+    [data-testid="stToolbar"]         { display: none !important; }
+    [data-testid="stDecoration"]      { display: none !important; }
+    [data-testid="stStatusWidget"]    { display: none !important; }
+    .stDeployButton                   { display: none !important; }
+    #MainMenu                         { display: none !important; }
+    footer                            { display: none !important; }
 
+    /* Header transparan di desktop (tidak mengganggu layout) */
+    header[data-testid="stHeader"] {
+        background: transparent !important;
+    }
+
+    /* ── HEADER BOX ── */
     .header-box {
         background: linear-gradient(135deg, #1e5631 0%, #2d8a4e 100%);
         padding: 2rem; border-radius: 15px; color: white; margin-bottom: 25px;
@@ -266,50 +218,61 @@ st.markdown("""
         border: 2px solid #2e7d32;
     }
 
-    /* ══════════════════════════════════════
-       RESPONSIF MOBILE (lebar ≤ 768px)
-    ══════════════════════════════════════ */
+    /* ══ MOBILE (≤ 768px) ══ */
     @media (max-width: 768px) {
 
-        /* Header box lebih kompak */
-        .header-box { padding: 1rem; border-radius: 10px; margin-bottom: 15px; }
-        .header-box h1 { font-size: 1.3rem !important; }
-
-        /* Kartu dashboard lebih kecil */
-        .card-container { padding: 15px; border-radius: 10px; }
-        .card-value { font-size: 28px; }
-
-        /* Sidebar lebih sempit & teks lebih kecil */
-        .logo-circle { width: 65px; height: 65px; }
-        .brand-name { font-size: 1rem; }
-        [data-testid="stSidebar"] { min-width: 220px !important; max-width: 240px !important; }
-
-        /* Konten utama tidak terpotong */
-        .block-container {
-            padding-left: 1rem !important;
-            padding-right: 1rem !important;
-            padding-top: 1rem !important;
+        /* Paksa header tetap tampil & beri warna hijau agar ☰ terlihat */
+        header[data-testid="stHeader"] {
+            display: flex !important;
+            visibility: visible !important;
+            background-color: #1e5631 !important;
+            min-height: 3rem !important;
+            padding: 0.4rem 1rem !important;
+            align-items: center !important;
+            z-index: 999 !important;
         }
 
-        /* Tombol lebih mudah ditekan di HP */
+        /* Ikon hamburger ☰ putih supaya kontras di atas hijau */
+        header[data-testid="stHeader"] svg { fill: white !important; }
+        button[data-testid="stBaseButton-header"] svg { fill: white !important; }
+
+        /* Beri jarak atas konten agar tidak tertutup header */
+        .block-container {
+            padding-top: 1rem !important;
+            padding-left: 0.8rem !important;
+            padding-right: 0.8rem !important;
+        }
+
+        /* Sidebar lebar nyaman di HP */
+        [data-testid="stSidebar"] {
+            min-width: 78vw !important;
+            max-width: 88vw !important;
+        }
+
+        /* Header box kompak */
+        .header-box { padding: 0.9rem 1rem; border-radius: 10px; margin-bottom: 12px; }
+        .header-box h1 { font-size: 1.15rem !important; margin: 0 !important; }
+
+        /* Kartu dashboard */
+        .card-container { padding: 14px; border-radius: 10px; margin-bottom: 8px; }
+        .card-value { font-size: 26px; }
+
+        /* Logo sidebar */
+        .logo-circle { width: 65px; height: 65px; }
+        .brand-name { font-size: 1rem; }
+
+        /* Tombol */
         .stButton > button {
-            font-size: 0.85rem !important;
-            padding: 0.5rem 0.6rem !important;
+            font-size: 0.82rem !important;
+            padding: 0.45rem 0.4rem !important;
             border-radius: 8px !important;
         }
 
-        /* Kolom tabel agar tidak meluber */
-        [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; }
-
-        /* Input form lebih nyaman */
-        input, select, textarea {
-            font-size: 16px !important;  /* cegah auto-zoom di iOS */
-        }
+        /* Cegah auto-zoom input di iOS */
+        input, select, textarea { font-size: 16px !important; }
     }
 
-    /* ══════════════════════════════════════
-       RESPONSIF TABLET (768px – 1024px)
-    ══════════════════════════════════════ */
+    /* ══ TABLET (769px – 1024px) ══ */
     @media (min-width: 769px) and (max-width: 1024px) {
         .card-value { font-size: 34px; }
         .header-box { padding: 1.5rem; }
@@ -327,29 +290,23 @@ if "edit_id" not in st.session_state: st.session_state.edit_id = None
 if "show_add_form" not in st.session_state: st.session_state.show_add_form = False
 
 
-# Login Logic
+# ── LOGIN ──
 if not st.session_state.login:
     _, col, _ = st.columns([1, 1.2, 1])
-
     with col:
         st.markdown("<br><br><div style='text-align:center'><h1>🌿 UD Wong Tani</h1></div>", unsafe_allow_html=True)
-
         u = st.text_input("Username")
         p = st.text_input("Password", type="password")
-
         if st.button("Masuk", use_container_width=True):
             user = cek_login(u, p)
-
             if user:
                 st.session_state.login = True
                 st.rerun()
             else:
                 st.error("Username atau Password salah!")
-
     st.stop()
-# ──────────────────────────────────────────────────────────────────────────
-#  SIDEBAR NAVIGATION (PERBAIKAN: Menu sekarang di dalam sidebar)
-# ──────────────────────────────────────────────────────────────────────────
+
+# ── SIDEBAR ──
 data = db_load_all()
 
 with st.sidebar:
@@ -363,7 +320,6 @@ with st.sidebar:
         <p style='font-weight:700; color:#1e3a2f; font-size:12px; margin-bottom:10px; letter-spacing:1px;'>NAVIGASI</p>
     """, unsafe_allow_html=True)
 
-    # Menu navigasi diletakkan di sini (IDENTASI HARUS DI DALAM with st.sidebar)
     menu = st.radio(
         "Pilih Halaman:",
         ["🏠 Dashboard", "📂 Data Penjualan", "📈 Proses Regresi", "📊 Laporan"],
@@ -375,35 +331,27 @@ with st.sidebar:
         st.session_state.login = False
         st.rerun()
 
-# ──────────────────────────────────────────────────────────────────────────
-#  LOGIKA HALAMAN UTAMA
-# ──────────────────────────────────────────────────────────────────────────
-
+# ── HALAMAN ──
 
 # 1. DASHBOARD
 if menu == "🏠 Dashboard":
     st.markdown("<div class='header-box'><h1>🌿 Dashboard Utama</h1></div>", unsafe_allow_html=True)
-
     total_data = len(data)
     jenis_produk = data['Produk'].nunique() if not data.empty else 0
     total_unit = int(data['Total Unit(Y)'].sum()) if not data.empty else 0
-
     col1, col2, col3 = st.columns(3)
-
     col1.markdown(f"<div class='card-container'><div style='color:#666'>TOTAL DATA</div><div class='card-value'>{total_data}</div></div>", unsafe_allow_html=True)
-
     col2.markdown(f"<div class='card-container'><div style='color:#666'>JENIS PESTISIDA</div><div class='card-value'>{jenis_produk}</div></div>", unsafe_allow_html=True)
-
     col3.markdown(f"<div class='card-container'><div style='color:#666'>UNIT TERJUAL</div><div class='card-value'>{total_unit:,}</div></div>", unsafe_allow_html=True)
+
 # 2. DATA PENJUALAN
 elif menu == "📂 Data Penjualan":
     st.markdown("<div class='header-box'><h1>Kelola Data Penjualan</h1></div>", unsafe_allow_html=True)
     col_btn1, col_btn2, _ = st.columns([1.2, 1.2, 2])
-    
+
     if col_btn1.button("➕ Tambah Data Baru", use_container_width=True):
         st.session_state.show_add_form = "tambah"
         st.session_state.edit_mode = False
-
 
     if st.session_state.show_add_form == "tambah" or st.session_state.edit_mode == True:
         with st.form("main_form"):
@@ -412,7 +360,6 @@ elif menu == "📂 Data Penjualan":
             if st.session_state.edit_mode:
                 row_edit = data[data['id'] == st.session_state.edit_id].iloc[0]
                 val_p, val_k, val_h, val_f, val_r, val_u = row_edit['Produk'], row_edit['Kelompok'], float(row_edit['Harga (X1)']), int(row_edit['Frekuensi(X2)']), float(row_edit['Rating(X3)']), int(row_edit['Total Unit(Y)'])
-
             c1, c2 = st.columns(2)
             p_in = c1.text_input("Nama Produk", value=val_p)
             k_in = c2.selectbox("Kelompok Pestisida", ["Insektisida", "Fungisida", "Herbisida", "ZPT", "Lainnya"], index=["Insektisida", "Fungisida", "Herbisida", "ZPT", "Lainnya"].index(val_k))
@@ -421,10 +368,12 @@ elif menu == "📂 Data Penjualan":
             f_in = c4.number_input("Frekuensi (X2)", value=val_f)
             r_in = c5.number_input("Rating (X3)", value=val_r, min_value=1.0, max_value=5.0)
             u_in = c6.number_input("Unit Terjual (Y)", value=val_u)
-            
             if st.form_submit_button("Simpan Data"):
-                if st.session_state.edit_mode: db_update(st.session_state.edit_id, p_in, k_in, h_in, f_in, r_in, u_in)
-                else: db_insert(p_in, k_in, h_in, f_in, r_in, u_in)
+                if st.session_state.edit_mode:
+                    db_update(st.session_state.edit_id, p_in, k_in, h_in, f_in, r_in, u_in)
+                else:
+                    db_insert(p_in, k_in, h_in, f_in, r_in, u_in)
+                db_load_all.clear()
                 st.session_state.edit_mode = False
                 st.session_state.show_add_form = False
                 st.rerun()
@@ -448,12 +397,13 @@ elif menu == "📂 Data Penjualan":
                 st.rerun()
             if b_dl.button("🗑️", key=f"d_{r_d['id']}"):
                 db_delete(r_d['id'])
+                db_load_all.clear()
                 st.rerun()
 
 # 3. PROSES REGRESI
 elif menu == "📈 Proses Regresi":
     st.markdown("<div class='header-box'><h1>📈 Proses Perhitungan & Prediksi</h1></div>", unsafe_allow_html=True)
-    
+
     st.markdown("""
         <style>
             div[role="radiogroup"] { flex-direction: row !important; display: flex !important; gap: 15px !important; }
@@ -467,18 +417,17 @@ elif menu == "📈 Proses Regresi":
     with col2:
         sigma_btn = st.button("📊 Nilai Sigma & Persamaan", use_container_width=True)
     with col3:
-        prediksi_btn = st.button("🔮 Prediksi Penjualan", use_container_width=True)  
+        prediksi_btn = st.button("🔮 Prediksi Penjualan", use_container_width=True)
+
     if "sub_menu" not in st.session_state:
-        st.session_state.sub_menu = "tabel" 
-    if tabel_btn:
         st.session_state.sub_menu = "tabel"
-    if sigma_btn:
-        st.session_state.sub_menu = "sigma" 
-    if prediksi_btn:
-        st.session_state.sub_menu = "prediksi"
+    if tabel_btn: st.session_state.sub_menu = "tabel"
+    if sigma_btn: st.session_state.sub_menu = "sigma"
+    if prediksi_btn: st.session_state.sub_menu = "prediksi"
     sub_menu = st.session_state.sub_menu
 
-    if len(data) < 2: st.warning("⚠️ Butuh minimal 2 data.")
+    if len(data) < 2:
+        st.warning("⚠️ Butuh minimal 2 data.")
     else:
         X = data[['Harga (X1)', 'Frekuensi(X2)', 'Rating(X3)']]
         y = data['Total Unit(Y)']
@@ -496,33 +445,27 @@ elif menu == "📈 Proses Regresi":
             df_f.at[len(df_f)-1, 'Produk'] = 'Σ (TOTAL)'
             df_f['No'] = df_f['No'].astype('object')
             st.dataframe(df_f, use_container_width=True, hide_index=True)
-            
+
         elif sub_menu == "sigma":
             st.success(f"**Ŷ = {b0:.3f} + ({b1:.4f})X₁ + ({b2:.4f})X₂ + ({b3:.4f})X₃**")
 
         elif sub_menu == "prediksi":
-
             c1, c2, c3 = st.columns(3)
-
             p_h = c1.number_input("Harga", key="px1")
             p_f = c2.number_input("Frekuensi", key="px2")
             p_r = c3.number_input("Rating", key="px3")
-
             if st.button("🚀 Hitung"):
                 res = max(0, b0 + (b1 * p_h) + (b2 * p_f) + (b3 * p_r))
-
-        # simpan hasil ke tabel regresi
                 conn = get_db_connection()
                 conn.execute(
-                "INSERT INTO regresi (harga, frekuensi, rating, hasil_prediksi) VALUES (?,?,?,?)",
-                (p_h, p_f, p_r, res)
+                    "INSERT INTO regresi (harga, frekuensi, rating, hasil_prediksi) VALUES (?,?,?,?)",
+                    (p_h, p_f, p_r, res)
                 )
                 conn.commit()
                 conn.close()
-
                 st.success(f"Hasil Prediksi: {res:.2f} Unit")
 
-# 4. HASIL & LAPORAN
+# 4. LAPORAN
 elif menu == "📊 Laporan":
     st.markdown("<div class='header-box'><h1>📊 Laporan</h1></div>", unsafe_allow_html=True)
     if len(data) >= 2:
