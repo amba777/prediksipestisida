@@ -223,14 +223,28 @@ st.markdown("""
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
     html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
     .main { background-color: #f4f7f5; }
+
+    /* ── SEMBUNYIKAN TOOLBAR STREAMLIT CLOUD ── */
+    header[data-testid="stHeader"] { display: none !important; }
+    .stDeployButton { display: none !important; }
+    #MainMenu { display: none !important; }
+    footer { display: none !important; }
+    [data-testid="stToolbar"] { display: none !important; }
+
     .header-box {
         background: linear-gradient(135deg, #1e5631 0%, #2d8a4e 100%);
         padding: 2rem; border-radius: 15px; color: white; margin-bottom: 25px;
     }
-    .card-container { background-color: white; padding: 25px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); text-align: center; border-bottom: 5px solid #1e5631; }
+
+    /* ── KARTU DASHBOARD ── */
+    .card-container {
+        background-color: white; padding: 25px; border-radius: 15px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.05); text-align: center;
+        border-bottom: 5px solid #1e5631;
+    }
     .card-value { font-size: 42px; font-weight: 800; color: #1e5631; }
-    
-    /* Sidebar Styling */
+
+    /* ── SIDEBAR ── */
     [data-testid="stSidebar"] { background-color: #f1f4f9; }
     .logo-container { text-align: center; padding-top: 20px; }
     .logo-circle {
@@ -240,8 +254,8 @@ st.markdown("""
     }
     .brand-name { font-weight: 800; font-size: 1.2rem; color: #1e3a2f; margin-top: 10px; }
     .sub-brand { font-size: 0.7rem; color: #4caf50; letter-spacing: 2px; text-transform: uppercase; }
-    
-    /* Menu Radio Sidebar Styling */
+
+    /* ── MENU RADIO SIDEBAR ── */
     .stRadio div[role="radiogroup"] { gap: 10px; }
     .stRadio div[role="radiogroup"] label {
         background-color: white; border-radius: 12px;
@@ -250,6 +264,59 @@ st.markdown("""
     }
     .stRadio div[role="radiogroup"] label[data-selected="true"] {
         border: 2px solid #2e7d32;
+    }
+
+    /* ══════════════════════════════════════
+       RESPONSIF MOBILE (lebar ≤ 768px)
+    ══════════════════════════════════════ */
+    @media (max-width: 768px) {
+
+        /* Header box lebih kompak */
+        .header-box { padding: 1rem; border-radius: 10px; margin-bottom: 15px; }
+        .header-box h1 { font-size: 1.3rem !important; }
+
+        /* Kartu dashboard lebih kecil */
+        .card-container { padding: 15px; border-radius: 10px; }
+        .card-value { font-size: 28px; }
+
+        /* Sidebar lebih sempit & teks lebih kecil */
+        .logo-circle { width: 65px; height: 65px; }
+        .brand-name { font-size: 1rem; }
+        [data-testid="stSidebar"] { min-width: 220px !important; max-width: 240px !important; }
+
+        /* Konten utama tidak terpotong */
+        .block-container {
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+            padding-top: 1rem !important;
+        }
+
+        /* Tombol lebih mudah ditekan di HP */
+        .stButton > button {
+            font-size: 0.85rem !important;
+            padding: 0.5rem 0.6rem !important;
+            border-radius: 8px !important;
+        }
+
+        /* Kolom tabel agar tidak meluber */
+        [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; }
+
+        /* Input form lebih nyaman */
+        input, select, textarea {
+            font-size: 16px !important;  /* cegah auto-zoom di iOS */
+        }
+    }
+
+    /* ══════════════════════════════════════
+       RESPONSIF TABLET (768px – 1024px)
+    ══════════════════════════════════════ */
+    @media (min-width: 769px) and (max-width: 1024px) {
+        .card-value { font-size: 34px; }
+        .header-box { padding: 1.5rem; }
+        .block-container {
+            padding-left: 1.5rem !important;
+            padding-right: 1.5rem !important;
+        }
     }
 </style>
 """, unsafe_allow_html=True)
